@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>戦略コンパス | Strategic Compass</title>
+    <meta name="description" content="考えを、ひとりにしない。中小企業・個人事業主のための思考整理ツール。">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class', // クラス切り替えでダークモードを制御
+            theme: {
+                extend: {
+                    colors: {
+                        stone: {
+                            50: '#FAFAF9',
+                            100: '#F5F5F4',
+                            200: '#E7E5E4',
+                            300: '#D6D3D1',
+                            400: '#A8A29E',
+                            500: '#78716C',
+                            600: '#57534E',
+                            700: '#44403C',
+                            800: '#292524',
+                            900: '#1C1917',
+                            950: '#0C0A09',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* スクロールバー非表示（没入感のため） */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* アニメーション */
+        .fade-in {
+            animation: fadeIn 0.8s ease-out forwards;
+            opacity: 0;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .modal-enter {
+            animation: modalIn 0.3s ease-out forwards;
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center bg-stone-100 dark:bg-stone-950 transition-colors duration-500">
+
+    <!-- モバイルファーストコンテナ -->
+    <div id="app" class="w-full max-w-md bg-[#FAFAF9] dark:bg-stone-900 min-h-screen shadow-xl relative overflow-hidden flex flex-col transition-colors duration-500">
+        <!-- コンテンツはJSでここに描画されます -->
+    </div>
+
+    <!-- アプリケーションロジック -->
+    <script>
+        // --- データ定義 ---
+        
+        // 戦略カテゴリーと質問
+        const strategies = [
+            {
+                id: 'business',
+                title: '事業のこと',
+                subtitle: '誰のために、何をするのか。',
+                questions: [
+                    { id: 'q1', label: '誰の役に立ちたいですか？', placeholder: '例：地元の忙しいお母さん、技術はあるけど営業が苦手な職人さん...' },
+                    { id: 'q2', label: 'その人が喜ぶ姿は？', placeholder: '例：ホッとして笑顔になる、自分の仕事に誇りを持てるようになる...' },
+                    { id: 'q3', label: 'なぜ、あなたがやるのですか？', placeholder: '自分の経験、これまでの繋がり、どうしても放っておけない気持ち...' }
+                ]
+            },
+            {
+                id: 'product',
+                title: '商品のこと',
+                subtitle: '何を提供するのか。',
+                questions: [
+                    { id: 'q1', label: 'メインとなる商品・サービスは？', placeholder: 'メニュー名、サービス名など' },
+                    { id: 'q2', label: '一番の「こだわり」はどこですか？', placeholder: '素材、手間、スピード、寄り添う姿勢...' },
+                    { id: 'q3', label: '他とは何が違いますか？', placeholder: '少しの違いで大丈夫です。雰囲気、価格、想い...' }
+                ]
+            },
+            {
+                id: 'price',
+                title: '価格のこと',
+                subtitle: 'いくらで届けるか。',
+                questions: [
+                    { id: 'q1', label: 'いくらで提供しますか？', placeholder: '大体の目安でOK' },
+                    { id: 'q2', label: 'それは高いですか？安いですか？', placeholder: '相場より少し高い、手に取りやすい価格...' },
+                    { id: 'q3', label: 'その価格にする理由は？', placeholder: '長く続けるため、多くの人に届けるため...' }
+                ]
+            },
+            {
+                id: 'sales',
+                title: '販売のこと',
+                subtitle: 'どこで渡すのか。',
+                questions: [
+                    { id: 'q1', label: 'どこでお客さまと会いますか？', placeholder: '店舗、オンライン、訪問、イベント...' },
+                    { id: 'q2', label: 'お届けまでの流れは？', placeholder: '注文→制作→発送、予約→来店...' }
+                ]
+            },
+            {
+                id: 'attraction',
+                title: '集客のこと',
+                subtitle: 'どうやって出会うか。',
+                questions: [
+                    { id: 'q1', label: 'お客さまはどうやってあなたを知りますか？', placeholder: '紹介、SNS、チラシ、通りがかり...' },
+                    { id: 'q2', label: '最初に何を見てもらいたいですか？', placeholder: 'Webサイト、看板、商品の現物...' }
+                ]
+            },
+            {
+                id: 'operation',
+                title: '営業のこと',
+                subtitle: 'どう関係を続けるか。',
+                questions: [
+                    { id: 'q1', label: '初めての人にどう声をかけますか？', placeholder: '挨拶、無料相談、体験会...' },
+                    { id: 'q2', label: 'リピートしてもらうには？', placeholder: 'ニュースレター、会員特典、ただの世間話...' }
+                ]
+            }
+        ];
+
+        // AIの「相棒」コメント集
+        const aiComments = {
+            empty: [
+                "まだ言葉にならなくても大丈夫です。",
+                "空白があるということは、伸び代があるということです。",
+                "ゆっくりいきましょう。",
+                "考えを寝かせるのも、立派な戦略です。"
+            ],
+            short: [
+                "シンプルで良いですね。",
+                "核となる部分が見えそうです。",
+                "その一言に想いが詰まっていますね。",
+                "飾らない言葉が一番届きます。"
+            ],
+            long: [
+                "想いが溢れていますね。",
+                "詳しく書き出すと、整理されてきますね。",
+                "熱量が伝わってきます。",
+                "これを読み返すだけで、元気が出そうです。"
+            ],
+            keywords: {
+                '誰': "「たった一人」を想像すると、届きやすくなりますよ。",
+                '高い': "価格は、あなたの覚悟の表れでもあります。",
+                '安い': "手に取りやすさは、優しさですね。",
+                'SNS': "継続は力なり、ですね。無理なくいきましょう。",
+                '紹介': "信頼の証ですね。素晴らしいです。"
+            },
+            summary: [
+                "こうして並べると、あなたの「軸」が見えてきますね。",
+                "頭の中にあるものを外に出すだけで、第一歩です。",
+                "迷ったときは、またここに戻ってくれば大丈夫です。",
+                "素敵な設計図が出来上がってきましたね。"
+            ]
+        };
+
+        // デモデータ
+        const demoData = {
+            answers: {
+                // 事業戦略
+                "business_q1": "地元の共働き子育て世代",
+                "business_q2": "夕食の準備に追われず、子供とゆっくり話す時間ができる",
+                "business_q3": "自分自身が惣菜に助けられた経験があるから",
+                // 商品戦略
+                "product_q1": "無添加の手作り惣菜セット",
+                "product_q2": "地元の野菜を使うこと",
+                "product_q3": "優しい味付け",
+                // 価格戦略
+                "price_q1": "1セット1500円",
+                "price_q2": "少し高いかもしれない",
+                "price_q3": "農家さんから適正価格で仕入れるため",
+                // 販売戦略
+                "sales_q1": "オンラインショップと、月1回の地元マルシェ",
+                "sales_q2": "注文を受けてから調理し、真空パックして翌日発送",
+                // 集客戦略
+                "attraction_q1": "Instagramでの発信と、既存のお客様からの口コミ",
+                "attraction_q2": "実際に食べている子供たちの笑顔の写真",
+                // 営業戦略
+                "operation_q1": "「味見してみませんか？」と気さくに声をかける",
+                "operation_q2": "季節ごとの新メニューを載せた手書きのお手紙を同梱する"
+            },
+            status: {
+                "business": "done",
+                "product": "done",
+                "price": "done",
+                "sales": "done",
+                "attraction": "done",
+                "operation": "done"
+            }
+        };
+
+        // --- 状態管理 ---
+        const state = {
+            screen: 'top', // top, map, input, summary
+            currentStrategyId: null,
+            answers: {}, 
+            status: {},
+            theme: 'light', // light | dark
+            modal: null // null | 'settings' | 'help' | 'confirm_demo' | 'confirm_clear' | 'ai_export'
+        };
+
+        // ローカルストレージから復元
+        const savedData = localStorage.getItem('strategicCompassData');
+        if (savedData) {
+            const parsed = JSON.parse(savedData);
+            state.answers = parsed.answers || {};
+            state.status = parsed.status || {};
+            state.theme = parsed.theme || 'light';
+        }
+
+        // テーマ適用
+        function applyTheme() {
+            if (state.theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+        applyTheme();
+
+        // --- 描画関数 ---
+
+        const app = document.getElementById('app');
+
+        function render() {
+            app.innerHTML = '';
+            
+            // メイン画面
+            if (state.screen === 'top') {
+                renderTop();
+            } else if (state.screen === 'map') {
+                renderMap();
+            } else if (state.screen === 'input') {
+                renderInput();
+            } else if (state.screen === 'summary') {
+                renderSummary();
+            }
+
+            // モーダル (オーバーレイ)
+            if (state.modal) {
+                renderModal();
+            }
+        }
+
+        // 共通ヘッダーボタン
+        function getHeaderButtons() {
+            return `
+                <div class="absolute top-6 right-6 flex space-x-4 z-20">
+                    <button onclick="openModal('help')" class="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition-colors" aria-label="使い方">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </button>
+                    <button onclick="openModal('settings')" class="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition-colors" aria-label="設定">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    </button>
+                </div>
+            `;
+        }
+
+        // 1. トップ画面
+        function renderTop() {
+            app.innerHTML = `
+                ${getHeaderButtons()}
+                <div class="flex-1 flex flex-col items-center justify-center p-8 text-center fade-in">
+                    <div class="mb-12">
+                        <div class="w-16 h-16 bg-stone-200 dark:bg-stone-800 rounded-full mx-auto mb-6 flex items-center justify-center transition-colors">
+                            <svg class="w-8 h-8 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                        </div>
+                        <h1 class="text-2xl font-bold tracking-widest text-stone-800 dark:text-stone-200 mb-2 transition-colors">戦略コンパス</h1>
+                        <p class="text-xs text-stone-400 font-light tracking-widest uppercase mb-8">Strategic Compass</p>
+                    </div>
+
+                    <div class="space-y-6 mb-16">
+                        <p class="text-xl leading-relaxed text-stone-700 dark:text-stone-300 font-medium transition-colors">
+                            考えを、<br>ひとりにしない。
+                        </p>
+                        <p class="text-sm leading-relaxed text-stone-500 dark:text-stone-400 transition-colors">
+                            答えを出さなくていい。<br>
+                            まずは、頭の中を<br>並べるところから。
+                        </p>
+                    </div>
+
+                    <button onclick="navigateTo('map')" class="w-full bg-stone-800 dark:bg-stone-700 text-stone-50 py-4 rounded-xl text-sm tracking-widest hover:bg-stone-700 dark:hover:bg-stone-600 transition-all shadow-lg shadow-stone-200 dark:shadow-none">
+                        戦略を整理してみる
+                    </button>
+                    
+                    <div class="mt-12 text-stone-400 space-y-2">
+                        <p class="text-xs">ログイン不要・自動保存されます</p>
+                        <p class="text-[10px] opacity-60">テスト版（ベータ版） © 2026 SPC</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 2. 戦略マップ画面
+        function renderMap() {
+            const cardsHtml = strategies.map(s => {
+                const status = state.status[s.id] || 'new';
+                let statusBadge = '';
+                let cardClass = 'border-l-4 border-stone-200 dark:border-stone-700 dark:bg-stone-800';
+                let titleClass = 'text-stone-700 dark:text-stone-300';
+                let subClass = 'text-stone-400 dark:text-stone-500';
+                
+                if (status === 'done') {
+                    statusBadge = '<span class="text-xs text-teal-600 dark:text-teal-400 font-medium bg-teal-50 dark:bg-teal-900/30 px-2 py-0.5 rounded-full">一旦完了</span>';
+                    cardClass = 'border-l-4 border-teal-600 dark:border-teal-500 bg-white dark:bg-stone-800 shadow-sm';
+                    titleClass = 'text-stone-800 dark:text-stone-100';
+                } else if (status === 'wip') {
+                    statusBadge = '<span class="text-xs text-stone-500 dark:text-stone-400 font-medium bg-stone-100 dark:bg-stone-700 px-2 py-0.5 rounded-full">考え中</span>';
+                    cardClass = 'border-l-4 border-stone-400 dark:border-stone-500 bg-white dark:bg-stone-800';
+                } else {
+                    statusBadge = '<span class="text-xs text-stone-300 dark:text-stone-600">未入力</span>';
+                    cardClass = 'border-l-4 border-transparent bg-stone-50/50 hover:bg-white dark:bg-stone-800/50 dark:hover:bg-stone-800 border border-stone-100 dark:border-stone-800';
+                }
+
+                return `
+                    <div onclick="startStrategy('${s.id}')" class="p-5 rounded-r-xl cursor-pointer transition-all duration-300 mb-3 ${cardClass} group">
+                        <div class="flex justify-between items-start mb-1">
+                            <h3 class="text-lg font-bold ${titleClass} group-hover:text-stone-900 dark:group-hover:text-stone-50 transition-colors">${s.title}</h3>
+                            ${statusBadge}
+                        </div>
+                        <p class="text-sm ${subClass} group-hover:text-stone-500 dark:group-hover:text-stone-400 transition-colors">${s.subtitle}</p>
+                    </div>
+                `;
+            }).join('');
+
+            // 全体の進捗率（簡易）
+            const doneCount = Object.values(state.status).filter(s => s === 'done').length;
+            const progressMessage = doneCount === 0 ? 'まずは、気になるところから。' : 
+                                   doneCount === 6 ? '素晴らしい眺めですね。' : 
+                                   '少しずつ、見えてきましたね。';
+
+            app.innerHTML = `
+                ${getHeaderButtons()}
+                <div class="flex-1 flex flex-col p-6 fade-in overflow-y-auto no-scrollbar pb-20">
+                    <div class="flex items-center mb-8 mt-2">
+                        <!-- 家ボタン -->
+                        <button onclick="navigateTo('top')" class="mr-4 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition-colors p-1" aria-label="トップへ戻る">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                        </button>
+
+                        <div class="flex items-center">
+                            <!-- ヘッダー用アイコン -->
+                            <div class="w-10 h-10 bg-stone-200 dark:bg-stone-800 rounded-full flex items-center justify-center transition-colors mr-3 shrink-0">
+                                <svg class="w-5 h-5 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-stone-800 dark:text-stone-200 transition-colors">戦略マップ</h2>
+                                <p class="text-xs text-stone-500 dark:text-stone-400 mt-1 transition-colors">${progressMessage}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col space-y-2">
+                        ${cardsHtml}
+                    </div>
+
+                    <!-- 全体を眺めるボタン -->
+                    <div class="mt-8 mb-4">
+                        <button onclick="navigateTo('summary')" class="w-full bg-white dark:bg-stone-800 border-2 border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 py-4 rounded-xl font-medium tracking-wide flex items-center justify-center space-x-2 hover:bg-stone-50 dark:hover:bg-stone-700 hover:border-stone-300 dark:hover:border-stone-600 transition-all group">
+                            <svg class="w-5 h-5 text-stone-400 dark:text-stone-500 group-hover:text-stone-600 dark:group-hover:text-stone-300 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                            <span>全体を振り返る</span>
+                        </button>
+                    </div>
+
+                    <div class="mt-4 text-center pb-4">
+                        <p class="text-[10px] text-stone-300 dark:text-stone-600">テスト版（ベータ版） © 2026 SPC</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 3. 入力画面
+        function renderInput() {
+            const strategy = strategies.find(s => s.id === state.currentStrategyId);
+            if (!strategy) return navigateTo('map');
+
+            const questionsHtml = strategy.questions.map((q, idx) => {
+                const key = `${strategy.id}_${q.id}`;
+                const value = state.answers[key] || '';
+                
+                return `
+                    <div class="mb-8 last:mb-0">
+                        <label class="block text-sm font-bold text-stone-700 dark:text-stone-300 mb-2 transition-colors">${idx + 1}. ${q.label}</label>
+                        <textarea 
+                            id="${key}"
+                            class="w-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg p-4 text-stone-700 dark:text-stone-200 text-base leading-relaxed focus:outline-none focus:border-stone-400 dark:focus:border-stone-500 focus:ring-1 focus:ring-stone-400 dark:focus:ring-stone-500 transition-all resize-none min-h-[100px]"
+                            placeholder="${q.placeholder}"
+                            oninput="updateAnswer('${key}', this.value)"
+                        >${value}</textarea>
+                    </div>
+                `;
+            }).join('');
+
+            // AIコメントロジック
+            let aiMessage = "完璧じゃなくて大丈夫。<br>今の考えを書き出してみましょう。";
+            const hasInput = strategy.questions.some(q => state.answers[`${strategy.id}_${q.id}`]);
+            if (hasInput) {
+                const msgs = ["焦らなくて大丈夫ですよ。", "あなたのペースで。", "後から何度でも書き直せます。"];
+                aiMessage = msgs[Math.floor(Math.random() * msgs.length)];
+            }
+
+            app.innerHTML = `
+                <div class="flex flex-col h-screen fade-in bg-[#FAFAF9] dark:bg-stone-900 transition-colors">
+                    <!-- Header -->
+                    <div class="px-6 py-4 flex items-center border-b border-stone-100 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 backdrop-blur-sm sticky top-0 z-10 transition-colors">
+                        <button onclick="navigateTo('map')" class="mr-3 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        </button>
+                        <!-- ヘッダー用アイコン -->
+                        <div class="w-8 h-8 bg-stone-200 dark:bg-stone-800 rounded-full flex items-center justify-center transition-colors mr-3 shrink-0">
+                            <svg class="w-4 h-4 text-stone-500 dark:text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                        </div>
+                        <h2 class="text-base font-bold text-stone-800 dark:text-stone-200 transition-colors">${strategy.title}</h2>
+                    </div>
+
+                    <!-- Scrollable Content -->
+                    <div class="flex-1 overflow-y-auto no-scrollbar p-6 pb-32">
+                        
+                        <!-- AI Partner Message -->
+                        <div class="flex items-start mb-8 space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-teal-50 dark:bg-teal-900/40 flex-shrink-0 flex items-center justify-center text-teal-600 dark:text-teal-400 transition-colors">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            </div>
+                            <div class="bg-white dark:bg-stone-800 p-3 rounded-2xl rounded-tl-none border border-stone-100 dark:border-stone-700 shadow-sm transition-colors">
+                                <p class="text-sm text-stone-600 dark:text-stone-300 leading-relaxed transition-colors">${aiMessage}</p>
+                            </div>
+                        </div>
+
+                        ${questionsHtml}
+
+                    </div>
+
+                    <!-- Fixed Footer -->
+                    <div class="absolute bottom-0 left-0 w-full bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border-t border-stone-100 dark:border-stone-800 p-4 pb-6 flex flex-col items-center transition-colors">
+                        <button onclick="saveAndBack('${strategy.id}')" class="w-full bg-stone-800 dark:bg-stone-700 text-stone-50 py-3.5 rounded-xl font-medium tracking-wide shadow-lg shadow-stone-200 dark:shadow-none hover:bg-stone-700 dark:hover:bg-stone-600 transition-all mb-3 relative overflow-hidden group">
+                            <span class="relative z-10">一旦ここまで</span>
+                        </button>
+                        
+                        <!-- AIの一言（保存時フィードバック） -->
+                        <div id="ai-feedback" class="h-0 overflow-hidden transition-all duration-500 text-center">
+                            <p class="text-sm text-teal-700 dark:text-teal-400 font-medium py-2 ai-text"></p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 4. 全体振り返り画面 (New)
+        function renderSummary() {
+            // ランダムな総評メッセージ
+            const summaryMsg = aiComments.summary[Math.floor(Math.random() * aiComments.summary.length)];
+
+            const summaryHtml = strategies.map(s => {
+                const inputsHtml = s.questions.map((q, idx) => {
+                    const ans = state.answers[`${s.id}_${q.id}`];
+                    const hasAns = ans && ans.trim().length > 0;
+                    
+                    return `
+                        <div class="mb-3 pl-4 border-l-2 ${hasAns ? 'border-teal-200 dark:border-teal-800' : 'border-stone-200 dark:border-stone-700'}">
+                            <p class="text-xs font-bold text-stone-500 dark:text-stone-400 mb-1">${q.label}</p>
+                            <p class="text-sm text-stone-800 dark:text-stone-200 leading-relaxed whitespace-pre-wrap">${hasAns ? ans : '<span class="text-stone-300 dark:text-stone-600 italic">（まだ入力されていません）</span>'}</p>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="mb-8 break-inside-avoid">
+                        <h3 class="text-base font-bold text-teal-800 dark:text-teal-200 mb-1 border-b border-stone-200 dark:border-stone-700 pb-1">${s.title}</h3>
+                        <p class="text-[10px] text-stone-400 dark:text-stone-500 mb-4">${s.subtitle}</p>
+                        ${inputsHtml}
+                    </div>
+                `;
+            }).join('');
+
+            app.innerHTML = `
+                <div class="flex flex-col h-screen fade-in bg-[#FAFAF9] dark:bg-stone-900 transition-colors">
+                    <!-- Header -->
+                    <div class="px-6 py-4 flex items-center border-b border-stone-100 dark:border-stone-800 bg-white/80 dark:bg-stone-900/80 backdrop-blur-sm sticky top-0 z-10 transition-colors">
+                        <button onclick="navigateTo('map')" class="mr-3 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        </button>
+                        <h2 class="text-base font-bold text-stone-800 dark:text-stone-200 transition-colors">全体を振り返る</h2>
+                    </div>
+
+                    <!-- Scrollable Content -->
+                    <div class="flex-1 overflow-y-auto no-scrollbar p-6 pb-32">
+                        
+                        <!-- AI Total Message -->
+                        <div class="bg-teal-50 dark:bg-teal-900/20 p-4 rounded-xl border border-teal-100 dark:border-teal-800/50 mb-8 flex items-start space-x-3">
+                             <div class="w-6 h-6 rounded-full bg-teal-100 dark:bg-teal-800 flex-shrink-0 flex items-center justify-center text-teal-600 dark:text-teal-300 mt-0.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            </div>
+                            <p class="text-sm text-teal-800 dark:text-teal-200 font-medium leading-relaxed">${summaryMsg}</p>
+                        </div>
+
+                        <!-- Sheet Style View -->
+                        <div class="bg-white dark:bg-stone-800 p-6 rounded-lg shadow-sm border border-stone-100 dark:border-stone-700 min-h-[500px] mb-6">
+                            <div class="text-center mb-8">
+                                <h1 class="text-xl font-bold text-stone-800 dark:text-stone-100 tracking-widest mb-1">戦略コンパス</h1>
+                                <p class="text-[10px] text-stone-400 dark:text-stone-500 uppercase">My Strategic Compass</p>
+                            </div>
+                            
+                            ${summaryHtml}
+                        </div>
+
+                        <!-- AI Export Button -->
+                        <div class="mb-4">
+                            <button onclick="openModal('ai_export')" class="w-full bg-stone-800 dark:bg-stone-700 text-stone-50 py-4 rounded-xl font-medium tracking-wide flex items-center justify-center space-x-2 shadow-lg shadow-stone-200 dark:shadow-none hover:bg-stone-700 dark:hover:bg-stone-600 transition-all">
+                                <svg class="w-5 h-5 text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                                <span>AI活用・資料化（NotebookLMへ）</span>
+                            </button>
+                            <p class="text-[10px] text-center text-stone-400 mt-2">入力データをAIに渡して、スライドや図解の構成案を作成します</p>
+                        </div>
+
+                    </div>
+                </div>
+            `;
+        }
+
+        // 5. モーダル
+        function renderModal() {
+            let content = '';
+            
+            // --- Settings Modal ---
+            if (state.modal === 'settings') {
+                content = `
+                    <h3 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-6 text-center">設定</h3>
+                    
+                    <div class="mb-8">
+                        <label class="block text-xs font-bold text-stone-400 uppercase tracking-widest mb-4">色合い（テーマ）</label>
+                        <div class="grid grid-cols-2 gap-4">
+                            <button onclick="setTheme('light')" class="p-4 rounded-xl border-2 ${state.theme === 'light' ? 'border-teal-600 bg-stone-50' : 'border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800'} transition-all flex flex-col items-center justify-center space-y-2">
+                                <div class="w-6 h-6 rounded-full bg-[#FAFAF9] border border-stone-300"></div>
+                                <span class="text-sm font-medium text-stone-600 dark:text-stone-300">ライト</span>
+                            </button>
+                            <button onclick="setTheme('dark')" class="p-4 rounded-xl border-2 ${state.theme === 'dark' ? 'border-teal-600 bg-stone-800' : 'border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800'} transition-all flex flex-col items-center justify-center space-y-2">
+                                <div class="w-6 h-6 rounded-full bg-[#1C1917] border border-stone-600"></div>
+                                <span class="text-sm font-medium text-stone-600 dark:text-stone-300">ダーク</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-8 mt-4 border-t border-stone-100 dark:border-stone-800">
+                        <label class="block text-xs font-bold text-stone-400 uppercase tracking-widest mb-4">データ管理</label>
+                        <div class="flex flex-col gap-3 text-xs text-stone-400 dark:text-stone-600">
+                            <button onclick="confirmDemoData()" class="flex items-center justify-between p-3 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors w-full text-left">
+                                <span class="text-stone-500 dark:text-stone-400">デモデータを読み込む</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5l7 7-7 7"></path></svg>
+                            </button>
+                            <button onclick="confirmClearData()" class="flex items-center justify-between p-3 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 group transition-colors w-full text-left">
+                                <span class="text-stone-500 dark:text-stone-400 group-hover:text-red-600 dark:group-hover:text-red-400">全データをクリア</span>
+                                <svg class="w-4 h-4 group-hover:text-red-600 dark:group-hover:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (state.modal === 'help') {
+                content = `
+                    <h3 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-1 text-center">使い方</h3>
+                    <p class="text-xs text-stone-400 text-center mb-6">目的：思考の整理と保存</p>
+                    
+                    <div class="space-y-6 text-stone-600 dark:text-stone-300 text-sm leading-relaxed">
+                        <div class="bg-stone-50 dark:bg-stone-800/50 p-4 rounded-lg">
+                            <ul class="space-y-3 list-disc list-inside marker:text-teal-500">
+                                <li>まずは「気になるところ」から開いてみてください。順番通りでなくて大丈夫です。</li>
+                                <li>質問に答えるときは、箇条書きでも、単語だけでも構いません。</li>
+                                <li>「保存」は「完成」ではありません。書きかけで保存してOKです。</li>
+                                <li>AIは答えを出しません。あなたの考えを受け止め、少しだけ相槌を打ちます。</li>
+                            </ul>
+                        </div>
+                        <p class="text-center text-stone-400 text-xs">
+                            これは、戦略を「決める」場所ではなく、<br>
+                            「安心して迷う」ための場所です。
+                        </p>
+                    </div>
+                `;
+            } else if (state.modal === 'confirm_demo') {
+                 content = `
+                    <div class="text-center">
+                        <div class="w-12 h-12 rounded-full bg-stone-100 dark:bg-stone-800 flex items-center justify-center mx-auto mb-4 text-stone-500 dark:text-stone-400">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        </div>
+                        <h3 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-2">デモデータの読み込み</h3>
+                        <p class="text-sm text-stone-500 dark:text-stone-400 mb-6 leading-relaxed">
+                            サンプルデータで上書きします。<br>
+                            現在の入力内容は失われますが、<br>
+                            よろしいですか？
+                        </p>
+                        <div class="flex space-x-3">
+                            <button onclick="openModal('settings')" class="flex-1 py-3 bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl font-medium hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors">キャンセル</button>
+                            <button onclick="executeDemoData()" class="flex-1 py-3 bg-teal-600 text-white rounded-xl font-medium hover:bg-teal-700 transition-colors shadow-lg shadow-teal-200 dark:shadow-none">読み込む</button>
+                        </div>
+                    </div>
+                `;
+            } else if (state.modal === 'confirm_clear') {
+                content = `
+                    <div class="text-center">
+                        <div class="w-12 h-12 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center mx-auto mb-4 text-red-500">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </div>
+                        <h3 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-2">データの消去</h3>
+                        <p class="text-sm text-stone-500 dark:text-stone-400 mb-6 leading-relaxed">
+                            全ての入力内容をリセットします。<br>
+                            この操作は元に戻せません。<br>
+                            本当によろしいですか？
+                        </p>
+                        <div class="flex space-x-3">
+                            <button onclick="openModal('settings')" class="flex-1 py-3 bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 rounded-xl font-medium hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors">キャンセル</button>
+                            <button onclick="executeClearData()" class="flex-1 py-3 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-colors shadow-lg shadow-red-200 dark:shadow-none">消去する</button>
+                        </div>
+                    </div>
+                `;
+            
+            // --- AI Export Modal (New) ---
+            } else if (state.modal === 'ai_export') {
+                content = `
+                    <h3 class="text-lg font-bold text-stone-800 dark:text-stone-200 mb-2 text-center">AIで資料化する</h3>
+                    <p class="text-xs text-stone-400 text-center mb-6">NotebookLM等のAIツールで使用する素材です</p>
+                    
+                    <div class="space-y-6">
+                        <!-- Step 1: Copy Data -->
+                        <div class="bg-stone-50 dark:bg-stone-800 p-4 rounded-xl border border-stone-200 dark:border-stone-700">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-widest">Step 1. ソースをコピー</h4>
+                                <span id="copy-status" class="text-[10px] text-teal-600 font-bold hidden">コピーしました！</span>
+                            </div>
+                            <p class="text-xs text-stone-400 dark:text-stone-500 mb-3">AIに入力するあなたの思考データです。</p>
+                            <button onclick="copyToClipboard(generateMarkdown())" class="w-full bg-white dark:bg-stone-700 border border-stone-200 dark:border-stone-600 py-3 rounded-lg text-sm font-bold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors flex items-center justify-center space-x-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                <span>戦略データをコピー</span>
+                            </button>
+                        </div>
+
+                        <!-- Step 2: Prompts -->
+                        <div>
+                            <h4 class="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-widest mb-3">Step 2. プロンプトを選ぶ</h4>
+                            <div class="space-y-3">
+                                <div class="relative group">
+                                    <button onclick="copyToClipboard(prompts.slide)" class="w-full text-left p-3 rounded-lg bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 transition-all flex justify-between items-center">
+                                        <div>
+                                            <p class="text-sm font-bold text-stone-700 dark:text-stone-200">スライド資料構成案</p>
+                                            <p class="text-[10px] text-stone-400 dark:text-stone-500">ピッチ・説明資料のアウトライン作成用</p>
+                                        </div>
+                                        <svg class="w-4 h-4 text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                    </button>
+                                </div>
+                                <div class="relative group">
+                                    <button onclick="copyToClipboard(prompts.infographic)" class="w-full text-left p-3 rounded-lg bg-stone-50 dark:bg-stone-800 hover:bg-stone-100 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 transition-all flex justify-between items-center">
+                                        <div>
+                                            <p class="text-sm font-bold text-stone-700 dark:text-stone-200">インフォグラフィック構成案</p>
+                                            <p class="text-[10px] text-stone-400 dark:text-stone-500">ビジネスモデルを図解するための指示書</p>
+                                        </div>
+                                        <svg class="w-4 h-4 text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // モーダルコンテナ追加
+            const modalDiv = document.createElement('div');
+            modalDiv.className = 'absolute inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-stone-900/20 dark:bg-stone-950/60 backdrop-blur-sm fade-in';
+            // 背景クリックで閉じる（確認画面以外）
+            const persistentModals = ['confirm_demo', 'confirm_clear'];
+            modalDiv.onclick = (e) => { 
+                if(e.target === modalDiv && !persistentModals.includes(state.modal)) closeModal(); 
+            };
+            
+            modalDiv.innerHTML = `
+                <div class="w-full max-w-sm bg-white dark:bg-stone-900 rounded-2xl shadow-2xl p-6 modal-enter border border-stone-100 dark:border-stone-800 relative">
+                    ${!persistentModals.includes(state.modal) ? `
+                    <button onclick="closeModal()" class="absolute top-4 right-4 text-stone-300 hover:text-stone-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>` : ''}
+                    ${content}
+                </div>
+            `;
+            
+            app.appendChild(modalDiv);
+        }
+
+        // --- AI連携用ロジック ---
+
+        const prompts = {
+            slide: `以下の【戦略データ】に基づき、投資家やパートナーに向けたプレゼンテーション用のスライド構成案（全10枚程度）を作成してください。
+各スライドについて、以下の項目を出力してください。
+1. スライドタイトル
+2. キーメッセージ（1行）
+3. ボディコンテンツ（箇条書き3〜5点）
+4. 推奨するビジュアル（グラフ、写真、アイコン等のイメージ指示）
+
+出力トーン：プロフェッショナルかつ温かみのあるトーン
+`,
+            infographic: `以下の【戦略データ】に基づき、このビジネスモデルの全体像を一枚絵で表現する「インフォグラフィック」の構成案を作成してください。
+以下の情報を盛り込み、情報の配置と視覚的メタファー（例：木の成長、航海図、建物の構造など）を提案してください。
+1. 中央に配置すべきコアコンセプト
+2. 「誰に（顧客）」「何を（商品）」「どう届ける（販売・営業）」の流れ
+3. 全体のデザインテーマと配色イメージ
+`
+        };
+
+        function generateMarkdown() {
+            let md = "# 戦略コンパス：事業戦略シート\n\n";
+            strategies.forEach(s => {
+                md += `## ${s.title}\n${s.subtitle}\n\n`;
+                s.questions.forEach(q => {
+                    const ans = state.answers[`${s.id}_${q.id}`] || "（未入力）";
+                    md += `### ${q.label}\n${ans}\n\n`;
+                });
+                md += "---\n\n";
+            });
+            return md;
+        }
+
+        function copyToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            textArea.style.top = "0";
+            
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                const status = document.getElementById('copy-status');
+                if(status) {
+                    status.classList.remove('hidden');
+                    setTimeout(() => status.classList.add('hidden'), 2000);
+                }
+            } catch (err) {
+                console.error('Copy failed', err);
+                alert('コピーに失敗しました。');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+
+        // --- ロジック関数 ---
+        function navigateTo(screen) {
+            state.screen = screen;
+            render();
+            window.scrollTo(0,0);
+        }
+
+        function startStrategy(id) {
+            state.currentStrategyId = id;
+            navigateTo('input');
+        }
+
+        function updateAnswer(key, value) {
+            state.answers[key] = value;
+            const strategyId = key.split('_')[0];
+            updateStatus(strategyId);
+        }
+
+        function updateStatus(strategyId) {
+            const strategy = strategies.find(s => s.id === strategyId);
+            const inputs = strategy.questions.map(q => state.answers[`${strategyId}_${q.id}`]);
+            const filledCount = inputs.filter(v => v && v.trim().length > 0).length;
+            
+            if (filledCount === 0) {
+                state.status[strategyId] = 'new';
+            } else if (filledCount === strategy.questions.length) {
+                state.status[strategyId] = 'done';
+            } else {
+                state.status[strategyId] = 'wip';
+            }
+        }
+
+        function saveAndBack(strategyId) {
+            updateStatus(strategyId);
+            saveData();
+
+            const strategy = strategies.find(s => s.id === strategyId);
+            let feedback = "";
+            let totalLength = 0;
+            let combinedText = "";
+            strategy.questions.forEach(q => {
+                const text = state.answers[`${strategyId}_${q.id}`] || "";
+                totalLength += text.length;
+                combinedText += text;
+            });
+
+            if (totalLength === 0) {
+                feedback = aiComments.empty[Math.floor(Math.random() * aiComments.empty.length)];
+            } else if (totalLength < 30) {
+                feedback = aiComments.short[Math.floor(Math.random() * aiComments.short.length)];
+            } else {
+                feedback = aiComments.long[Math.floor(Math.random() * aiComments.long.length)];
+            }
+
+            for (const [key, msg] of Object.entries(aiComments.keywords)) {
+                if (combinedText.includes(key)) {
+                    feedback = msg; 
+                    break; 
+                }
+            }
+
+            const btn = document.querySelector('button span');
+            const feedbackContainer = document.getElementById('ai-feedback');
+            const feedbackText = feedbackContainer.querySelector('.ai-text');
+            
+            btn.innerText = "保存しました";
+            feedbackText.innerText = feedback;
+            feedbackContainer.classList.remove('h-0');
+            feedbackContainer.style.height = 'auto';
+            
+            setTimeout(() => {
+                navigateTo('map');
+            }, 2000);
+        }
+
+        function saveData() {
+            localStorage.setItem('strategicCompassData', JSON.stringify({
+                answers: state.answers,
+                status: state.status,
+                theme: state.theme
+            }));
+        }
+
+        // --- 設定・モーダル関連ロジック ---
+
+        function openModal(type) {
+            state.modal = type;
+            render();
+        }
+
+        function closeModal() {
+            state.modal = null;
+            render();
+        }
+
+        function setTheme(theme) {
+            state.theme = theme;
+            applyTheme();
+            saveData();
+            render(); 
+        }
+
+        function confirmDemoData() { openModal('confirm_demo'); }
+        function confirmClearData() { openModal('confirm_clear'); }
+
+        function executeDemoData() {
+            state.answers = {...demoData.answers};
+            state.status = {...demoData.status};
+            saveData();
+            closeModal();
+            if (state.screen === 'top') navigateTo('map');
+            else render();
+        }
+
+        function executeClearData() {
+            state.answers = {};
+            state.status = {};
+            saveData();
+            closeModal();
+            render();
+        }
+
+        // 初期化
+        render();
+
+    </script>
+</body>
+</html>
